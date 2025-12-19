@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>纵购平台 - 物流配送范围查询</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background-color: #f5f7fa;
+            padding: 15px;
+        }
+        .page-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .select-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .select-item {
+            width: 100%;
+        }
+        .select-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .select-box {
+            width: 100%;
+            height: 45px;
+            border: 1px solid #e5e5e5;
+            border-radius: 8px;
+            padding: 0 15px;
+            font-size: 15px;
+            color: #333;
+            background-color: #fff;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 15px center;
+            background-size: 16px;
+        }
+        .select-box:focus {
+            outline: none;
+            border-color: #409eff;
+        }
+        .result-container {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 150px;
+        }
+        .result-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .result-title::before {
+            content: "";
+            display: inline-block;
+            width: 4px;
+            height: 18px;
+            background-color: #409eff;
+            border-radius: 2px;
+        }
+        .result-empty {
+            color: #999;
+            font-size: 14px;
+            text-align: center;
+            padding: 30px 0;
+        }
+        .result-list {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .result-item {
+            background-color: #f0f7ff;
+            color: #409eff;
+            font-size: 14px;
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+        .delivery-tips {
+            background-color: #fffbe6;
+            border: 1px solid #ffd591;
+            color: #fa8c16;
+            font-size: 14px;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        /* 新增主提示语样式 */
+        .main-tips {
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+            line-height: 1.6;
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            padding: 12px 15px;
+            margin: 20px 0 10px 0;
+        }
+        .tips {
+            font-size: 12px;
+            color: #999;
+            text-align: center;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="page-title">纵购平台物流配送范围查询</h1>
+    
+    <div class="select-container">
+        <div class="select-item">
+            <label class="select-label">选择省份</label>
+            <select class="select-box" id="provinceSelect">
+                <option value="">请选择省份</option>
+            </select>
+        </div>
+        <div class="select-item">
+            <label class="select-label">选择城市/县级市</label>
+            <select class="select-box" id="citySelect" disabled>
+                <option value="">请先选择省份</option>
+            </select>
+        </div>
+        <div class="select-item">
+            <label class="select-label">选择区县/直辖区域</label>
+            <select class="select-box" id="areaSelect" disabled>
+                <option value="">请先选择城市/县级市</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="result-container">
+        <h2 class="result-title">配送覆盖范围</h2>
+        <div id="deliveryTips" class="delivery-tips" style="display: none;"></div>
+        <div class="result-empty" id="emptyTip">请选择省/市/区查询配送范围</div>
+        <ul class="result-list" id="resultList"></ul>
+    </div>
+
+    <!-- 新增主提示语 -->
+    <div class="main-tips">纵购物流仅为平台五金门店会员用户提供服务，查询区域仅供参考，部分配送区域内村镇不在配送主要线路可能无法提供送货上门服务，详情请联系平台客服或配送司机。</div>
+    <p class="tips">提示：查询结果仅展示纵购平台当前配送覆盖的街道/乡镇/开发区等单元</p>
+
+    <script>
+        // 配送范围数据 - 100%匹配提供的配送路线清单
+        const deliveryData = {
+            "湖北省": {
+                // 武汉市
+                "武汉市": {
+                    "硚口区": ["古田街道", "韩家墩街道", "宗关街道", "宝丰街道", "汉中街道", "汉正街道", "长丰街道"],
+                    "汉阳区": ["鹦鹉街办事处", "洲头街办事处", "五里墩街办事处", "琴断口街办事处", "江汉二桥街办事处", "永丰街办事处", "江堤街办事处", "四新街办事处", "龙阳街办事处"],
+                    "蔡甸区": ["蔡甸街道", "奓山街道", "大集街道", "玉贤街道", "沌口街办事处", "军山街道", "沌阳街道", "中法武汉生态示范城管委会"],
+                    "江岸区": ["大智街办事处", "一元街办事处", "车站街办事处", "四唯街办事处", "西马街办事处", "二七街办事处", "新村街办事处", "丹水池街办事处", "花桥街办事处", "后湖街办事处", "塔子湖街办事处", "百步亭花园"],
+                    "江汉区": ["民权街办事处", "万松街办事处", "唐家墩街办事处", "前进街办事处", "常青街办事处", "汉兴街办事处"],
+                    "东西湖区": ["吴家山街道", "将军路街道", "慈惠街道", "走马岭街道", "径河街道", "长青街道", "东山办事处街道", "新沟镇街道", "金银湖街道", "产业管理处", "海峡两岸科技产业管理处"],
+                    "新洲区": ["邾城街道", "阳逻街道", "汪集街道", "李集街道", "三店街道", "双柳街道", "辛冲街道"],
+                    "黄陂区": ["前川街道", "祁家湾街道", "横店街道", "滠口街道", "六指街道", "长轩岭街道", "武湖街道", "三里桥街道", "盘龙城经济开发区", "汉口北商贸物流枢纽区管委会"],
+                    "洪山区": ["珞南街道", "关山街道", "狮子山街道", "张家湾街道", "梨园街道", "卓刀泉街道", "洪山街道", "和平街道", "青菱街道", "关东街道", "花山街道", "左岭街道", "九峰街道", "东湖风景区街道（洪山）"],
+                    "青山区": ["红卫路街道", "冶金街道", "新沟桥街道", "红钢城街道", "工人村街道", "厂前街道", "钢花村街道"],
+                    "武昌区": ["积玉桥街办事处", "杨园街办事处", "中华路街办事处", "中南路街办事处", "水果湖街办事处", "珞珈山街办事处", "南湖街办事处", "东湖风景区街道（武昌）"],
+                    "江夏区": ["纸坊街道", "佛祖岭街道", "豹澥街道", "武汉江夏经济开发区庙山高新技术产业园", "武汉江夏经济开发区藏龙岛高新技术产业园", "武汉江夏经济开发区大桥现代产业园", "武汉江夏经济开发区金港汽车产业园"],
+                    "汉南区": ["纱帽街道", "邓南街道"]
+                },
+                // 黄冈市
+                "黄冈市": {
+                    "蕲春县": ["漕河镇", "蕲州镇", "横车镇", "株林镇", "刘河镇", "青石镇", "八里湖农场"],
+                    "浠水县": ["清泉镇", "洗马镇", "丁司垱镇", "兰溪镇", "经济开发区镇"],
+                    "团风县": ["团风镇"],
+                    "黄州区": ["赤壁街道", "东湖街道", "堵城镇", "陶店乡", "黄冈高新技术产业园区", "武汉经济技术开发区黄冈产业园管委会"],
+                    "麻城市": ["龙池办事处", "鼓楼办事处", "南湖办事处", "中馆驿镇", "宋埠镇", "歧亭镇", "白果镇", "麻城开发区"],
+                    "红安县": ["城关镇", "二程镇", "上新集镇", "觅儿寺镇", "杏花乡"],
+                    "英山县": ["温泉镇", "孔家坊乡", "南河镇", "杨柳湾镇"],
+                    "罗田县": ["凤山镇", "三里畈镇", "匡河镇", "罗田经济开发区", "骆驼坳镇"]
+                },
+                // 黄石市
+                "黄石市": {
+                    "阳新县": ["兴国镇", "浮屠镇", "城东新区"],
+                    "大冶市": ["东岳路街道", "东风路街道", "金湖街道", "罗家桥街道", "金山街道", "金牛镇", "还地桥镇", "陈贵镇", "大箕铺镇", "汪仁镇"],
+                    "黄石港区": ["花湖街道", "黄石港区环磁湖片区工作委员会"],
+                    "西塞山区": ["澄月街道", "牧羊湖街道"],
+                    "下陆区": ["东方山风景区服务处", "下陆区生态新区管理委员会"]
+                },
+                // 鄂州市
+                "鄂州市": {
+                    "梁子湖区": ["太和镇", "东沟镇", "沼山镇"],
+                    "华容区": ["华容镇", "葛店镇", "段店镇"],
+                    "鄂城区": ["凤凰街道", "古楼街道", "西山街道", "泽林镇", "花湖镇", "鄂州经济开发区"]
+                },
+                // 咸宁市
+                "咸宁市": {
+                    "咸安区": ["温泉办事处", "浮山办事处", "永安办事处", "向阳湖镇", "官埠桥镇", "湖北咸安经济开发区"],
+                    "赤壁市": ["蒲圻街道", "赤壁镇", "陆水湖街道", "赤马港街道", "官塘驿镇", "柳山湖镇", "神山镇", "茶庵岭镇", "车埠镇", "中伙铺镇", "赤壁市经济开发区"],
+                    "嘉鱼县": ["渡普镇", "鱼岳镇", "潘家湾镇", "新街镇", "官桥镇", "高铁岭镇", "嘉鱼县经济开发区"]
+                },
+                // 孝感市
+                "孝感市": {
+                    "汉川市": ["仙女山街道", "汈东街道", "马口镇", "城隍镇", "分水镇", "沉湖镇", "新河镇", "庙头镇", "汉川市经济技术开发区"],
+                    "孝南区": ["孝南区书院街办事处", "孝南区新华街办事处", "孝南区广场街办事处", "孝南区车站街道", "孝南区肖港镇", "孝南区毛陈镇", "孝南区三汊镇", "孝南区卧龙乡", "孝南区经济开发区", "孝南区朱湖办事处", "孝南区东山头办事处"],
+                    "应城市": ["城中街道", "四里棚街道", "东马坊街道", "长江埠街道", "三合镇", "黄滩镇", "经济技术开发区"],
+                    "孝昌县": ["花园镇", "周港镇"],
+                    "大悟县": ["城关镇", "阳平镇", "河口镇", "高店乡"],
+                    "安陆市": ["府城街道", "伏水镇", "李店镇", "开发区"],
+                    "云梦县": ["城关镇", "隔蒲潭镇", "倒店乡", "胡家店镇"]
+                },
+                // 随州市
+                "随州市": {
+                    "广水市": ["应山街道", "广水街道", "城郊街道", "陈巷镇", "骆店镇"]
+                },
+                // 省直辖县级市
+                "天门市": {
+                    "直辖区域": ["竟陵街道", "侨乡街道开发区", "杨林街道", "汪场镇", "黄潭镇", "岳口镇", "马湾镇", "卢市镇", "小板镇", "九真镇"]
+                },
+                "仙桃市": {
+                    "直辖区域": ["沙嘴街道", "干河街道", "龙华山办事处", "张沟镇"]
+                },
+                "潜江市": {
+                    "直辖区域": ["王场镇", "园林办事处", "江汉石油管理局", "熊口镇", "广华办事处", "杨市办事处", "泰丰办事处", "高石碑镇", "潜江经济开发区", "高场办事处", "后湖管理区", "张金镇", "周矶管理区", "老新镇", "总口管理区", "龙湾镇", "浩口镇"]
+                }
+            }
+        };
+
+        // 配送日期规则配置
+        const deliveryDateRules = {
+            // 单号配送区域
+            "singleNumber": [
+                "潜江市|直辖区域",
+                "黄冈市|英山县",
+                "黄冈市|罗田县",
+                "孝感市|安陆市",
+                "随州市|广水市",
+                "咸宁市|咸安区"
+            ],
+            // 双号配送区域
+            "doubleNumber": [
+                "黄冈市|黄州区",
+                "黄冈市|团风县",
+                "咸宁市|赤壁市",
+                "咸宁市|嘉鱼县"
+            ]
+        };
+
+        // 获取DOM元素
+        const provinceSelect = document.getElementById('provinceSelect');
+        const citySelect = document.getElementById('citySelect');
+        const areaSelect = document.getElementById('areaSelect');
+        const emptyTip = document.getElementById('emptyTip');
+        const resultList = document.getElementById('resultList');
+        const deliveryTips = document.getElementById('deliveryTips');
+
+        // 初始化省份下拉框
+        function initProvince() {
+            const provinces = Object.keys(deliveryData);
+            provinces.forEach(province => {
+                const option = document.createElement('option');
+                option.value = province;
+                option.textContent = province;
+                provinceSelect.appendChild(option);
+            });
+        }
+
+        // 清空下拉框（保留第一个提示选项）
+        function clearSelect(select) {
+            while (select.options.length > 1) {
+                select.remove(1);
+            }
+        }
+
+        // 加载城市/县级市下拉框
+        function loadCity(province) {
+            clearSelect(citySelect);
+            clearSelect(areaSelect);
+            areaSelect.disabled = true;
+            resultList.innerHTML = '';
+            emptyTip.textContent = '请选择城市/县级市';
+            deliveryTips.style.display = 'none';
+
+            if (!province) {
+                citySelect.disabled = true;
+                return;
+            }
+
+            citySelect.disabled = false;
+            const cities = Object.keys(deliveryData[province]);
+            cities.forEach(city => {
+                const option = document.createElement('option');
+                option.value = city;
+                option.textContent = city;
+                citySelect.appendChild(option);
+            });
+        }
+
+        // 加载区县/直辖区域下拉框
+        function loadArea(province, city) {
+            clearSelect(areaSelect);
+            resultList.innerHTML = '';
+            emptyTip.textContent = '请选择区县/直辖区域';
+            deliveryTips.style.display = 'none';
+
+            if (!city) {
+                areaSelect.disabled = true;
+                return;
+            }
+
+            areaSelect.disabled = false;
+            const areas = Object.keys(deliveryData[province][city]);
+            areas.forEach(area => {
+                const option = document.createElement('option');
+                option.value = area;
+                option.textContent = area;
+                areaSelect.appendChild(option);
+            });
+        }
+
+        // 检查配送日期规则
+        function checkDeliveryDateRule(province, city, area) {
+            const key = `${city}|${area}`;
+            // 单号配送提示
+            if (deliveryDateRules.singleNumber.includes(key)) {
+                deliveryTips.textContent = `【配送提示】${city}${area.replace('直辖区域', '')}区域每月单号配送`;
+                deliveryTips.style.display = 'block';
+                return;
+            }
+            // 双号配送提示
+            if (deliveryDateRules.doubleNumber.includes(key)) {
+                deliveryTips.textContent = `【配送提示】${city}${area.replace('直辖区域', '')}区域每月双号配送`;
+                deliveryTips.style.display = 'block';
+                return;
+            }
+            // 无规则隐藏提示
+            deliveryTips.style.display = 'none';
+        }
+
+        // 加载配送范围结果
+        function loadDeliveryResult(province, city, area) {
+            resultList.innerHTML = '';
+            emptyTip.textContent = '暂无配送覆盖范围';
+            deliveryTips.style.display = 'none';
+
+            if (!area) {
+                emptyTip.textContent = '请选择区县/直辖区域查询配送范围';
+                return;
+            }
+
+            const streets = deliveryData[province][city][area];
+            if (streets && streets.length > 0) {
+                emptyTip.style.display = 'none';
+                streets.forEach(street => {
+                    const li = document.createElement('li');
+                    li.className = 'result-item';
+                    li.textContent = street;
+                    resultList.appendChild(li);
+                });
+                // 检查配送日期规则
+                checkDeliveryDateRule(province, city, area);
+            } else {
+                emptyTip.style.display = 'block';
+            }
+        }
+
+        // 绑定事件
+        provinceSelect.addEventListener('change', function() {
+            loadCity(this.value);
+            emptyTip.textContent = '请选择省/市/区查询配送范围';
+            resultList.innerHTML = '';
+        });
+
+        citySelect.addEventListener('change', function() {
+            loadArea(provinceSelect.value, this.value);
+            resultList.innerHTML = '';
+        });
+
+        areaSelect.addEventListener('change', function() {
+            loadDeliveryResult(provinceSelect.value, citySelect.value, this.value);
+        });
+
+        // 初始化页面
+        initProvince();
+    </script>
+</body>
+</html>
